@@ -1,0 +1,29 @@
+name: Update songs
+on:
+  schedule:
+    - cron: "23 13 * * *" # every day at 21:23 in Ulaanbaatar
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: songs
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 update_songs.py
+        env:
+          PLAYLIST_URL: ${{ secrets.PLAYLIST_URL }}
+      - name: Publish if the list changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add songs.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update songs"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
